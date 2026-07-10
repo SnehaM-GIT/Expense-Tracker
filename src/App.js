@@ -52,6 +52,11 @@ export default function App() {
     localStorage.setItem("expenseTrackerTheme", nextTheme);
   };
 
+  useEffect(() => {
+    document.body.classList.remove("theme-light", "theme-dark");
+    document.body.classList.add(`theme-${theme}`);
+  }, [theme]);
+
   const handleLoginSuccess = (loggedInUserId) => {
     setIsLoggedIn(true);
     setUserId(Number(loggedInUserId));

@@ -1,13 +1,38 @@
+:root {
+  --bg-main: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --text-main: #0F172A;
+  --text-secondary: #475569;
+  --border: #CBD5E1;
+  --button-bg: linear-gradient(135deg, #16A34A, #22C55E);
+  --button-hover: rgba(22, 163, 74, 0.24);
+  --income: #16A34A;
+  --expense: #DC2626;
+}
+
+body.theme-dark {
+  --bg-main: #0F172A;
+  --bg-card: #1E293B;
+  --text-main: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --border: #334155;
+  --button-bg: linear-gradient(135deg, #4ADE80, #22C55E);
+  --button-hover: rgba(74, 222, 128, 0.24);
+  --income: #4ADE80;
+  --expense: #F87171;
+}
+
 body {
   margin: 0;
   font-family: "Segoe UI", sans-serif;
-  background: linear-gradient(135deg, #f5fff8 0%, #eefbf4 100%);
-  color: #14213d;
+  background: var(--bg-main);
+  color: var(--text-main);
 }
 
 .app-shell {
   min-height: 100vh;
   padding: 24px;
+  background: var(--bg-main);
 }
 
 .app-container {
@@ -22,10 +47,29 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: white;
+  background: var(--bg-card);
   border-radius: 18px;
   padding: 20px 24px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-toggle-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.theme-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .eyebrow {
@@ -49,7 +93,7 @@ h1 {
 }
 
 .card {
-  background: white;
+  background: var(--bg-card);
   border-radius: 18px;
   padding: 20px 24px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
@@ -71,16 +115,18 @@ input,
 select {
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border);
   min-width: 140px;
   font-size: 0.95rem;
+  background: var(--bg-main);
+  color: var(--text-main);
 }
 
 button {
   padding: 10px 16px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(135deg, #16a34a, #22c55e);
+  background: var(--button-bg);
   color: white;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -93,6 +139,10 @@ button:hover {
 
 .logout-btn {
   background: linear-gradient(135deg, #ef4444, #f97316);
+}
+
+.theme-dark .logout-btn {
+  background: linear-gradient(135deg, #f87171, #ef4444);
 }
 
 .month-selector {
@@ -133,7 +183,7 @@ button:hover {
 .chart-card {
   padding: 16px;
   border-radius: 14px;
-  background: #f8fafc;
+  background: var(--bg-card);
 }
 
 .chart-wrapper {
@@ -165,13 +215,13 @@ button:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: white;
+  background: var(--bg-card);
   border-radius: 12px;
   padding: 10px 12px;
 }
 
 .expense-list p {
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 0.9rem;
 }
 
