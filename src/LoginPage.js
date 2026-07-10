@@ -16,30 +16,37 @@ const saveStoredUsers = (users) => {
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
 };
 
-const createLocalUser = (name, email, password) => {
-  const users = getStoredUsers();
-  const existingUser = users.find((user) => user.email.toLowerCase() === email.toLowerCase());
-
-  if (existingUser) {
-    return existingUser;
-  }
-
-  const newUser = {
-    id: Date.now(),
-    name,
-    email: email.toLowerCase(),
-    password,
+const getDefaultCategories = () => {
+    const baseId = Date.now();
+    return [
+      { id: baseId + 1, name: "Grocery", color: "#f97316", icon: "🛒", type: "expense" },
+      { id: baseId + 2, name: "Food", color: "#f43f5e", icon: "🍔", type: "expense" },
+      { id: baseId + 3, name: "Entertainment", color: "#8b5cf6", icon: "🎬", type: "expense" },
+      { id: baseId + 4, name: "Rent", color: "#0ea5e9", icon: "🏠", type: "expense" },
+      { id: baseId + 5, name: "Salary", color: "#16a34a", icon: "💼", type: "income" },
+      { id: baseId + 6, name: "Other", color: "#64748b", icon: "📁", type: "income" },
+    ];
   };
 
-  users.push(newUser);
-  saveStoredUsers(users);
-  // initialize default categories and empty expenses for this user
-  const defaultCategories = [
-    { id: Date.now() + 1, name: "Food", color: "#f97316", icon: "🍔" },
-    { id: Date.now() + 2, name: "Transport", color: "#0ea5e9", icon: "🚌" },
-    { id: Date.now() + 3, name: "Shopping", color: "#10b981", icon: "🛍️" },
-  ];
-  saveStoredCategories(newUser.id, defaultCategories);
+  const createLocalUser = (name, email, password) => {
+    const users = getStoredUsers();
+    const existingUser = users.find((user) => user.email.toLowerCase() === email.toLowerCase());
+
+    if (existingUser) {
+      return existingUser;
+    }
+
+    const newUser = {
+      id: Date.now(),
+      name,
+      email: email.toLowerCase(),
+      password,
+    };
+
+    users.push(newUser);
+    saveStoredUsers(users);
+    // initialize default categories and empty expenses for this user
+    saveStoredCategories(newUser.id, getDefaultCategories());
   saveStoredExpenses(newUser.id, []);
 
   return newUser;
@@ -77,12 +84,7 @@ export default function LoginPage({ onLoginSuccess }) {
       // ensure user has base storage initialized
       const existingCategories = getStoredCategories(localUser.id) || [];
       if (!existingCategories || existingCategories.length === 0) {
-        const defaultCategories = [
-          { id: Date.now() + 1, name: "Food", color: "#f97316", icon: "🍔" },
-          { id: Date.now() + 2, name: "Transport", color: "#0ea5e9", icon: "🚌" },
-          { id: Date.now() + 3, name: "Shopping", color: "#10b981", icon: "🛍️" },
-        ];
-        saveStoredCategories(localUser.id, defaultCategories);
+        saveStoredCategories(localUser.id, getDefaultCategories());
         saveStoredExpenses(localUser.id, []);
       }
       completeLogin(localUser.id);
@@ -150,102 +152,71 @@ export default function LoginPage({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-green-50 px-4">
-      <div className="bg-white p-8 rounded-2xl shadow-lg text-center w-full max-w-md">
-        <div className="flex justify-center mb-6">
-          <button
-            type="button"
-            onClick={() => setMode("login")}
-            className={`px-4 py-2 rounded-l-lg ${mode === "login" ? "bg-green-500 text-white" : "bg-gray-100 text-gray-700"}`}
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("register")}
-            className={`px-4 py-2 rounded-r-lg ${mode === "register" ? "bg-green-500 text-white" : "bg-gray-100 text-gray-700"}`}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {mode === "login" ? (
-          <form onSubmit={handleLogin}>
-            <h1 className="text-3xl font-bold mb-6">Login</h1>
-
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="border p-2 rounded w-full mb-4"
-              required
-            />
-
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="border p-2 rounded w-full mb-4"
-              required
-            />
-
+    <div className="login-shell">
+      <div className="login-card">
+        <div className="login-hero">
+          <div>
+            <p className="eyebrow">Personal Finance</p>
+            <h1>Expense Tracker</h1>
+            <p className="login-subtitle">Track income and expenses with a clean, modern interface.</p>
+          </div>
+          <div className="login-toggle">
             <button
-              type="submit"
-              className="bg-green-500 text-white px-4 py-2 rounded w-full hover:bg-green-600"
+              type="button"
+              onClick={() => setMode("login")}
+              className={mode === "login" ? "tab-btn active" : "tab-btn"}
             >
               Login
             </button>
-          </form>
-        ) : (
-          <form onSubmit={handleRegister}>
-            <h1 className="text-3xl font-bold mb-6">Create Account</h1>
+            <button
+              type="button"
+              onClick={() => setMode("register")}
+              className={mode === "register" ? "tab-btn active" : "tab-btn"}
+            >
+              Create Account
+            </button>
+          </div>
+        </div>
 
-            <input
-              type="text"
-              placeholder="Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="border p-2 rounded w-full mb-4"
-              required
-            />
-
+        <form onSubmit={mode === "login" ? handleLogin : handleRegister} className="login-form">
+          <h2>{mode === "login" ? "Welcome Back" : "Create Account"}</h2>
+          <div className="login-fields">
+            {mode === "register" && (
+              <input
+                type="text"
+                placeholder="Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="login-input"
+                required
+              />
+            )}
             <input
               type="email"
               placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="border p-2 rounded w-full mb-4"
+              className="login-input"
               required
             />
-
             <input
               type="password"
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="border p-2 rounded w-full mb-4"
+              className="login-input"
               required
             />
+          </div>
+          <button type="submit" className="primary-btn">
+            {mode === "login" ? "Login" : "Create Account"}
+          </button>
+        </form>
 
-            <button
-              type="submit"
-              className="bg-green-500 text-white px-4 py-2 rounded w-full hover:bg-green-600"
-            >
-              Create Account
-            </button>
-          </form>
-        )}
+        {error && <p className="login-error">{error}</p>}
+        {message && <p className="login-message">{message}</p>}
 
-        {error && <p className="text-red-500 mt-4">{error}</p>}
-        {message && <p className="text-green-600 mt-4">{message}</p>}
-
-        <button
-          type="button"
-          onClick={handleResetSession}
-          className="text-sm text-gray-500 mt-4 underline"
-        >
+        <button type="button" onClick={handleResetSession} className="secondary-link">
           Reset saved session
         </button>
       </div>

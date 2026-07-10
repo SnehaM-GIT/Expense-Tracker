@@ -4,37 +4,40 @@ export const getExpenses = async (userId) => {
   return getStoredExpenses(userId);
 };
 
-export const addExpense = async (userId, expenseData) => {
+export const addEntry = async (userId, entryData) => {
   const expenses = getStoredExpenses(userId);
   const categories = getStoredCategories(userId);
-  const category = categories.find((item) => item.id === expenseData.categoryId);
+  const category = categories.find((item) => item.id === entryData.categoryId);
 
-  const newExpense = {
+  const newEntry = {
     id: Date.now(),
-    description: expenseData.description,
-    amount: Number(expenseData.amount),
-    date: expenseData.date,
-    categoryId: expenseData.categoryId,
+    description: entryData.description,
+    amount: Number(entryData.amount),
+    date: entryData.date,
+    categoryId: entryData.categoryId,
     category: category ? { id: category.id, name: category.name } : null,
+    type: entryData.type || "expense",
     userId,
   };
 
-  const updatedExpenses = [...expenses, newExpense];
+  const updatedExpenses = [...expenses, newEntry];
   saveStoredExpenses(userId, updatedExpenses);
-  return newExpense;
+  return newEntry;
 };
 
-export const getMonthlyTotal = async (userId, month, year) => {
+export const getMonthlyTotal = async (userId, month, year, type) => {
   const expenses = getStoredExpenses(userId);
   return expenses
     .filter((expense) => {
       const date = new Date(expense.date);
-      return date.getMonth() + 1 === Number(month) && date.getFullYear() === Number(year);
+      const dateMatches = date.getMonth() + 1 === Number(month) && date.getFullYear() === Number(year);
+      const expenseType = expense.type || "expense";
+      return dateMatches && (!type || expenseType === type);
     })
     .reduce((sum, expense) => sum + Number(expense.amount), 0);
 };
 
-export const getCategoryTotalsForMonth = async (userId, month, year) => {
+export const getCategoryTotalsForMonth = async (userId, month, year, type) => {
   const expenses = getStoredExpenses(userId);
   const categories = getStoredCategories(userId);
 
@@ -43,10 +46,12 @@ export const getCategoryTotalsForMonth = async (userId, month, year) => {
       const total = expenses
         .filter((expense) => {
           const date = new Date(expense.date);
+          const expenseType = expense.type || "expense";
           return (
             expense.categoryId === category.id &&
             date.getMonth() + 1 === Number(month) &&
-            date.getFullYear() === Number(year)
+            date.getFullYear() === Number(year) &&
+            (!type || expenseType === type)
           );
         })
         .reduce((sum, expense) => sum + Number(expense.amount), 0);

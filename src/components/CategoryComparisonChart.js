@@ -13,7 +13,7 @@ import { getCategoryTotalsForMonth } from "../services/expenseService";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend, Title);
 
-export default function CategoryComparisonChart({ userId, year, refreshKey }) {
+export default function CategoryComparisonChart({ userId, year, refreshKey, entryMode }) {
   const [chartData, setChartData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -31,7 +31,7 @@ export default function CategoryComparisonChart({ userId, year, refreshKey }) {
         const datasetsMap = {};
 
         for (const month of months) {
-          const totals = await getCategoryTotalsForMonth(userId, month, year);
+          const totals = await getCategoryTotalsForMonth(userId, month, year, entryMode);
 
           if (Array.isArray(totals)) {
             totals.forEach(([categoryName, total]) => {
@@ -57,7 +57,7 @@ export default function CategoryComparisonChart({ userId, year, refreshKey }) {
     }
 
     fetchData();
-  }, [userId, year, refreshKey]);
+  }, [userId, year, refreshKey, entryMode]);
 
   if (loading) return <p style={{ textAlign: "center" }}>Loading chart...</p>;
   if (error) return <p style={{ color: "red", textAlign: "center" }}>{error}</p>;

@@ -4,7 +4,7 @@ export const getCategories = async (userId) => {
   return getStoredCategories(userId);
 };
 
-export const addCategory = async (userId, name) => {
+export const addCategory = async (userId, name, type = "expense") => {
   const categories = getStoredCategories(userId);
   const existing = categories.find((category) => category.name.toLowerCase() === name.toLowerCase());
 
@@ -12,11 +12,16 @@ export const addCategory = async (userId, name) => {
     return existing;
   }
 
+  const defaultStyles = type === "income"
+    ? { color: "#16A34A", icon: "💰" }
+    : { color: "#2563EB", icon: "🛒" };
+
   const newCategory = {
     id: Date.now(),
     name,
-    color: "#4f46e5",
-    icon: "📁",
+    type,
+    color: defaultStyles.color,
+    icon: defaultStyles.icon,
   };
 
   const updatedCategories = [...categories, newCategory];
