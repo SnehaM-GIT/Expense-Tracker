@@ -5,8 +5,6 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { getCategories, addCategory } from "./services/categoryService";
 import { getExpenses, addEntry, getCategoryTotalsForMonth, getMonthlyTotal } from "./services/expenseService";
 import LoginPage from "./LoginPage";
-import CategoryComparisonChart from "./components/CategoryComparisonChart";
-
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 export default function App() {
@@ -340,10 +338,6 @@ export default function App() {
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="chart-row">
-          <CategoryComparisonChart userId={userId} year={selectedYear} refreshKey={refreshKey} entryMode={entryMode} />
         </div>
 
         {error && <p className="error">{error}</p>}
