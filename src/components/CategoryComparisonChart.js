@@ -11,10 +11,9 @@ import {
 } from "chart.js";
 import { getCategoryTotalsForMonth } from "../services/expenseService";
 
-
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend, Title);
 
-export default function CategoryComparisonChart({ userId, year }) {
+export default function CategoryComparisonChart({ userId, year, refreshKey }) {
   const [chartData, setChartData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -28,14 +27,9 @@ export default function CategoryComparisonChart({ userId, year }) {
         setError(null);
 
         const months = [...Array(12)].map((_, i) => i + 1);
-        const labels = months.map(
-          (m) => new Date(0, m - 1).toLocaleString("default", { month: "short" })
-        );
-
-        //category total monthly total for 12 months 
+        const labels = months.map((m) => new Date(0, m - 1).toLocaleString("default", { month: "short" }));
         const datasetsMap = {};
 
-        //total for each month 
         for (const month of months) {
           const totals = await getCategoryTotalsForMonth(userId, month, year);
 
@@ -47,7 +41,6 @@ export default function CategoryComparisonChart({ userId, year }) {
           }
         }
 
-        
         const datasets = Object.entries(datasetsMap).map(([name, data], i) => ({
           label: name,
           data,
@@ -64,74 +57,43 @@ export default function CategoryComparisonChart({ userId, year }) {
     }
 
     fetchData();
-  }, [userId, year]);
-
+  }, [userId, year, refreshKey]);
 
   if (loading) return <p style={{ textAlign: "center" }}>Loading chart...</p>;
   if (error) return <p style={{ color: "red", textAlign: "center" }}>{error}</p>;
-  if (!chartData || chartData.datasets.length === 0)
-    return <p style={{ textAlign: "center" }}>No data available for {year}</p>;
-/*
+  if (!chartData || chartData.datasets.length === 0) return <p style={{ textAlign: "center" }}>No data available for {year}</p>;
+
   const options = {
     responsive: true,
     plugins: {
+      legend: { position: "top" },
       title: {
         display: true,
-        text: `Category Comparison (${year})`,
-        font: { size: 20 },
+        text: `Category Comparison for ${year}`,
+        font: { size: 18 },
       },
-      legend: { position: "top" },
     },
     scales: {
+      x: {
+        stacked: false,
+        ticks: { font: { size: 14 } },
+        grid: { display: false },
+      },
       y: {
         beginAtZero: true,
-        title: { display: true, text: "Total Amount (₹)" },
+        ticks: { font: { size: 14 } },
+        grid: { color: "#eee" },
       },
-      x: {
-        title: { display: true, text: "Month" },
+    },
+    datasets: {
+      bar: {
+        barThickness: 10,
+        maxBarThickness: 40,
+        categoryPercentage: 0.6,
+        barPercentage: 0.8,
       },
     },
   };
-*/
-
-const options = {
-  responsive: true,
-  plugins: {
-    legend: {
-      position: "top",
-    },
-    title: {
-      display: true,
-      text: `Category Comparison for ${year}`,
-      font: { size: 18 }
-    },
-  },
-  scales: {
-    x: {
-      stacked: false,
-      ticks: {
-        font: { size: 14 },
-      },
-      grid: { display: false },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        font: { size: 14 },
-      },
-      grid: { color: "#eee" },
-    },
-  },
-  
-  datasets: {
-    bar: {
-      barThickness: 10,       
-      maxBarThickness: 40,    
-      categoryPercentage: 0.6, 
-      barPercentage: 0.8,    
-    },
-  },
-};
 
   return (
     <div style={{ width: "100%", margin: "40px auto" }}>

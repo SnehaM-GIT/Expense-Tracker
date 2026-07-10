@@ -1,26 +1,11 @@
-// App.js
 import "./App.css";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Doughnut } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  ArcElement,
-  Tooltip,
-  Legend
-} from "chart.js";
-import {
-  getCategories,
-  addCategory
-} from "./services/categoryService";
-import {
-  getExpenses,
-  addExpense,
-  getCategoryTotalsForMonth,
-  getMonthlyTotal
-} from "./services/expenseService";
+import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
+import { getCategories, addCategory } from "./services/categoryService";
+import { getExpenses, addExpense, getCategoryTotalsForMonth } from "./services/expenseService";
 import LoginPage from "./LoginPage";
 import CategoryComparisonChart from "./components/CategoryComparisonChart";
-
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -36,29 +21,40 @@ export default function App() {
     description: "",
     amount: "",
     date: "",
-    categoryId: ""
+    categoryId: "",
   });
   const [categoryTotals, setCategoryTotals] = useState([]);
   const [monthlyTotal, setMonthlyTotal] = useState(0);
   const [error, setError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [theme, setTheme] = useState("light");
 
-  
   useEffect(() => {
     const loggedIn = localStorage.getItem("isLoggedIn");
     const storedUserId = localStorage.getItem("userId");
+    const storedTheme = localStorage.getItem("expenseTrackerTheme");
     if (loggedIn === "true" && storedUserId) {
       setIsLoggedIn(true);
-      setUserId(parseInt(storedUserId));
+      setUserId(Number(storedUserId));
+    }
+    if (storedTheme) {
+      setTheme(storedTheme);
     }
     setLoading(false);
   }, []);
 
+  const toggleTheme = () => {
+    const nextTheme = theme === "light" ? "dark" : "light";
+    setTheme(nextTheme);
+    localStorage.setItem("expenseTrackerTheme", nextTheme);
+  };
+
   const handleLoginSuccess = (loggedInUserId) => {
     setIsLoggedIn(true);
-    setUserId(loggedInUserId);
+    setUserId(Number(loggedInUserId));
     localStorage.setItem("isLoggedIn", "true");
     localStorage.setItem("userId", loggedInUserId);
   };
@@ -70,19 +66,20 @@ export default function App() {
     localStorage.removeItem("userId");
   };
 
-  //Get login
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
+    if (!userId) return;
     try {
       const data = await getCategories(userId);
-      setCategories((data || []).filter((c) => c != null));
+      setCategories((data || []).filter((category) => category != null));
       setError(null);
     } catch (err) {
       console.error(err);
       setError("Failed to load categories");
     }
-  };
+  }, [userId]);
 
-  const fetchExpenses = async () => {
+  const fetchExpenses = useCallback(async () => {
+    if (!userId) return;
     try {
       const data = await getExpenses(userId);
       setExpenses(data || []);
@@ -90,19 +87,22 @@ export default function App() {
       console.error(err);
       setError("Failed to load expenses");
     }
-  };
+  }, [userId]);
 
-  const fetchTotalsForMonth = async () => {
+  const fetchTotalsForMonth = useCallback(async () => {
+    if (!userId) return;
     try {
       const catTotals = await getCategoryTotalsForMonth(userId, selectedMonth, selectedYear);
-      const total = await getMonthlyTotal(userId, selectedMonth, selectedYear);
-      setCategoryTotals(catTotals || []);
-      setMonthlyTotal(total || 0);
+      const totals = catTotals || [];
+      setCategoryTotals(totals.map(([name, t]) => [name, Number(t)]));
+      // compute monthly total from category totals to avoid mismatch
+      const sumFromCategories = totals.reduce((s, [, t]) => s + Number(t), 0);
+      setMonthlyTotal(Number(sumFromCategories.toFixed(2)));
     } catch (err) {
       console.error(err);
       setError("Failed to load totals");
     }
-  };
+  }, [userId, selectedMonth, selectedYear]);
 
   useEffect(() => {
     if (userId) {
@@ -110,177 +110,201 @@ export default function App() {
       fetchExpenses();
       fetchTotalsForMonth();
     }
-  }, [userId, selectedMonth, selectedYear]);
+  }, [userId, fetchCategories, fetchExpenses, fetchTotalsForMonth, refreshKey]);
 
-  // functions
   const handleAddCategory = async () => {
-    if (!newCategory.trim()) return;
+    if (!newCategory.trim() || !userId) return;
     try {
-      await addCategory(userId, newCategory);
+      await addCategory(userId, newCategory.trim());
       setNewCategory("");
-      fetchCategories();
-      fetchTotalsForMonth();
+      setRefreshKey((value) => value + 1);
+      setError(null);
     } catch (err) {
       console.error(err);
-      setError("Failed to add category (might already exist)");
+      setError("Failed to add category");
     }
   };
 
   const handleAddExpense = async () => {
-    if (!expenseInput.description || !expenseInput.amount || !expenseInput.categoryId) return;
+    if (!expenseInput.description || !expenseInput.amount || !expenseInput.categoryId || !userId) return;
 
     const payload = {
-      description: expenseInput.description,
+      description: expenseInput.description.trim(),
       amount: parseFloat(expenseInput.amount),
       date: expenseInput.date || new Date().toISOString().slice(0, 10),
-      categoryId: parseInt(expenseInput.categoryId)
+      categoryId: Number(expenseInput.categoryId),
     };
 
     try {
       await addExpense(userId, payload);
       setExpenseInput({ description: "", amount: "", date: "", categoryId: "" });
-      fetchExpenses();
-      fetchTotalsForMonth();
+      const expenseDate = new Date(payload.date);
+      const expenseMonth = expenseDate.getMonth() + 1;
+      const expenseYear = expenseDate.getFullYear();
+      setSelectedMonth(expenseMonth);
+      setSelectedYear(expenseYear);
+      const data = await getExpenses(userId);
+      setExpenses(data || []);
+      const catTotals = await getCategoryTotalsForMonth(userId, expenseMonth, expenseYear);
+      const totals = catTotals || [];
+      setCategoryTotals(totals.map(([name, t]) => [name, Number(t)]));
+      const sumFromCategories = totals.reduce((s, [, t]) => s + Number(t), 0);
+      setMonthlyTotal(Number(sumFromCategories.toFixed(2)));
+      setRefreshKey((value) => value + 1);
+      setError(null);
     } catch (err) {
       console.error(err);
       setError("Failed to add expense");
     }
   };
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div className="app-loading">Loading...</div>;
 
   if (!isLoggedIn) return <LoginPage onLoginSuccess={handleLoginSuccess} />;
 
-  // Doughnut graph
   const doughnutData = {
     labels: categoryTotals.map(([name]) => name),
     datasets: [
       {
         label: "Category Totals",
-        data: categoryTotals.map(([_, total]) => total.toFixed(2)),
-        backgroundColor: [
-          "#4dc9f6",
-          "#f67019",
-          "#f53794",
-          "#537bc4",
-          "#acc236",
-          "#166a8f",
-          "#00a950"
-        ],
-        hoverOffset: 10
-      }
-    ]
+        data: categoryTotals.map(([, total]) => Number(total.toFixed(2))),
+        backgroundColor: ["#4f46e5", "#0ea5e9", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#ec4899"],
+        hoverOffset: 10,
+      },
+    ],
   };
 
   const selectedMonthName = new Date(0, selectedMonth - 1).toLocaleString("default", { month: "long" });
+  const filteredExpenses = expenses.filter((expense) => {
+    const expenseDate = new Date(expense.date);
+    return expenseDate.getMonth() + 1 === selectedMonth && expenseDate.getFullYear() === selectedYear;
+  });
 
-  
   return (
-    <div className="app-container">
-      <button
-        onClick={handleLogout}
-        style={{ float: "right", backgroundColor: "#ff4d4f", marginBottom: "10px" }}
-      >
-        Logout
-      </button>
-
-      <h1>Expense Tracker</h1>
-
-      {/* Add Category */}
-      <div className="input-group">
-        <input
-          placeholder="New category"
-          value={newCategory}
-          onChange={(e) => setNewCategory(e.target.value)}
-        />
-        <button onClick={handleAddCategory}>Add Category</button>
-      </div>
-
-      {/* Add Expense */}
-      <div className="input-group">
-        <input
-          placeholder="Description"
-          value={expenseInput.description}
-          onChange={(e) => setExpenseInput({ ...expenseInput, description: e.target.value })}
-        />
-        <input
-          type="number"
-          placeholder="Amount"
-          value={expenseInput.amount}
-          onChange={(e) => setExpenseInput({ ...expenseInput, amount: e.target.value })}
-        />
-        <input
-          type="date"
-          value={expenseInput.date}
-          onChange={(e) => setExpenseInput({ ...expenseInput, date: e.target.value })}
-        />
-        <select
-          value={expenseInput.categoryId}
-          onChange={(e) => setExpenseInput({ ...expenseInput, categoryId: e.target.value })}
-        >
-          <option value="">Select Category</option>
-          {categories.map(c => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        <button onClick={handleAddExpense}>Add Expense</button>
-      </div>
-
-      {/* Month Selector */}
-      <div className="month-selector">
-        <select value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))}>
-          {[...Array(12)].map((_, i) => (
-            <option key={i + 1} value={i + 1}>
-              {new Date(0, i).toLocaleString("default", { month: "long" })}
-            </option>
-          ))}
-        </select>
-        <select value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))}>
-          {[2023, 2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-        </select>
-      </div>
-
-      {/* Doughnut Chart */}
-      <h2>Category Totals ({selectedMonthName} {selectedYear})</h2>
-      {categoryTotals.length > 0 ? (
-        <div className="chart-wrapper">
-          <Doughnut data={doughnutData} />
-          <div className="chart-center">
-            <h3>Total</h3>
-            <p>₹{monthlyTotal?.toFixed(2) || "0.00"}</p>
+    <div className={`app-shell theme-${theme}`}>
+      <div className="app-container">
+        <div className="top-bar">
+          <div>
+            <p className="eyebrow">Personal Finance</p>
+            <h1>Expense Tracker</h1>
+          </div>
+          <div className="top-actions">
+            <button onClick={toggleTheme} className="theme-toggle-btn">
+              {theme === "light" ? "Dark Mode" : "Light Mode"}
+            </button>
+            <button onClick={handleLogout} className="logout-btn">Logout</button>
           </div>
         </div>
-      ) : (
-        <p>No category totals this month</p>
-      )}
 
-      {/* Comparison Chart */}
-      <CategoryComparisonChart userId={userId} year={selectedYear} />
+        <div className="dashboard-grid">
+          <div className="left-column">
+            <div className="card">
+              <div className="month-selector">
+                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))}>
+                  {[...Array(12)].map((_, i) => (
+                    <option key={i + 1} value={i + 1}>
+                      {new Date(0, i).toLocaleString("default", { month: "long" })}
+                    </option>
+                  ))}
+                </select>
+                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))}>
+                  {[2023, 2024, 2025, 2026].map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </div>
 
-      {/* Expenses List */}
- {/* Expenses List */}
-<h2>Expenses for {selectedMonthName} {selectedYear}</h2>
-<ul>
-  {expenses.length > 0 ? (
-    expenses
-      .filter((e) => {
-        const date = new Date(e.date);
-        return (
-          date.getMonth() + 1 === selectedMonth &&
-          date.getFullYear() === selectedYear
-        );
-      })
-      .map((e) => (
-        <li key={e.id}>
-          {e.description} - ₹{e.amount} ({e.category?.name || "No Category"})
-        </li>
-      ))
-  ) : (
-    <li>No expenses found</li>
-  )}
-</ul>
+              <div className="stats-grid left-stats-grid">
+                <div className="chart-card">
+                  <h3>Category Totals</h3>
+                  {categoryTotals.length > 0 ? (
+                    <div className="chart-wrapper">
+                      <Doughnut data={doughnutData} />
+                      <div className="chart-center">
+                        <h4>Total</h4>
+                        <p>₹{monthlyTotal.toFixed(2)}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p>No category totals this month</p>
+                  )}
+                </div>
 
-      {error && <p className="error">{error}</p>}
+                <div className="chart-card">
+                  <h3>Expenses for {selectedMonthName} {selectedYear}</h3>
+                  <ul className="expense-list">
+                    {filteredExpenses.length > 0 ? (
+                      filteredExpenses.map((expense) => (
+                        <li key={expense.id}>
+                          <div>
+                            <strong>{expense.description}</strong>
+                            <p>{expense.category?.name || "Uncategorized"}</p>
+                          </div>
+                          <span>₹{Number(expense.amount).toFixed(2)}</span>
+                        </li>
+                      ))
+                    ) : (
+                      <li className="empty-state">No expenses found</li>
+                    )}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="right-column">
+            <div className="card">
+              <h2>Add Expense</h2>
+              <div className="input-group stacked">
+                <input
+                  placeholder="Description"
+                  value={expenseInput.description}
+                  onChange={(e) => setExpenseInput({ ...expenseInput, description: e.target.value })}
+                />
+                <input
+                  type="number"
+                  placeholder="Amount"
+                  value={expenseInput.amount}
+                  onChange={(e) => setExpenseInput({ ...expenseInput, amount: e.target.value })}
+                />
+                <input
+                  type="date"
+                  value={expenseInput.date}
+                  onChange={(e) => setExpenseInput({ ...expenseInput, date: e.target.value })}
+                />
+                <select
+                  value={expenseInput.categoryId}
+                  onChange={(e) => setExpenseInput({ ...expenseInput, categoryId: e.target.value })}
+                >
+                  <option value="">Select Category</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
+                  ))}
+                </select>
+                <button onClick={handleAddExpense}>Add Expense</button>
+              </div>
+            </div>
+
+            <div className="card">
+              <h2>Add Category</h2>
+              <div className="input-group">
+                <input
+                  placeholder="New category"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                />
+                <button onClick={handleAddCategory}>Add Category</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="chart-row">
+          <CategoryComparisonChart userId={userId} year={selectedYear} refreshKey={refreshKey} />
+        </div>
+
+        {error && <p className="error">{error}</p>}
+      </div>
     </div>
   );
 }
